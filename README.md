@@ -28,7 +28,7 @@ Yes. It is fully standalone: it does not connect to any production system or pri
 | Evals | The 45-case experiment with an LLM judge | The above, plus a LangSmith API key. |
 | Deploy | The same app on a GCP VM behind ngrok | A GCP project with `gcloud` set up, and an ngrok token. Optional. |
 
-Costs: Snowflake bills the warehouse while queries run (a few credits for the whole eval set on an X-Small warehouse). The model calls for one full eval run cost a few cents (see `evals/results/experiments.csv`).
+Costs: Snowflake bills warehouse time while queries run, so use an X-Small warehouse with auto-suspend. The agent and validator calls for one full 45-case eval run cost under $0.10 (see `evals/results/experiments.csv`).
 
 ## Results
 
