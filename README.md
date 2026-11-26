@@ -124,3 +124,7 @@ python -m evals.export_experiment census-default-afa577b7
 `evals/results/experiments.csv` has one row per experiment: date, experiment name, agent and judge model, number of cases, cases that pass every check, the average of each score, latency, the cost of the agent and validator calls (from the LangSmith project `census-data-agent`, judge not included), the results file, and a short note on what changed since the previous row. Both are maintained by hand. After a bigger change (model, prompt, tools, retrieval, dataset), run a full experiment, export its JSON, and add one row to the CSV. That way the impact of each change can be traced. Skip broken or partial runs.
 
 `pytest` does not call the model or Snowflake. `pytest -m live` does: those cases use the real model and Snowflake and are marked for LangSmith. The LangSmith experiment does too, and it needs the server running. It scores every case with the Python checks and with an LLM judge (`gpt-6-sol` against each case's `expected` text). `python -m evals.experiments.census_cases --no-judge` keeps the Python checks only. Online rules and judges live in `evals/online/` and are deployed with `python -m evals.online.deploy_rules` and `python -m evals.online.deploy_judges` once `LANGSMITH_PROJECT` is set. The agent and the scope check use `gpt-6-luna`.
+
+## License
+
+MIT
