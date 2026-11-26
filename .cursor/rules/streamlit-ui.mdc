@@ -1,0 +1,17 @@
+---
+description: The Streamlit chat page (apps/chat.py): login, threads, what the person sees on success and failure.
+globs: apps/**
+alwaysApply: false
+---
+
+# Streamlit chat page
+
+Read first: the Page section of `docs/system-architecture.md`. For Streamlit APIs and styling, read the `developing-with-streamlit` skill in the parent workspace when it is available, otherwise https://docs.streamlit.io.
+
+- The page runs the graph in-process through `census.run.run_turn`. There is no API in between. Do not add one without discussing it first.
+- Login: `APP_USERNAME` and `APP_PASSWORD`, checked by `census.auth.credentials_match` in constant time. Empty values mean nobody can log in. Keep it that way.
+- A chat is one `thread_id`, a UUID created with the first message. "New chat" starts another. The page keeps the text the person sees. The graph keeps the full thread, including tool calls, in `MemorySaver`.
+- Any exception in a turn becomes the fixed sentence from `census/replies.py`. Never show a stack trace, tool output, SQL, or a setting value on the page.
+- The page must stay usable within the 60 second limit. Show a spinner while a turn runs. Do not add a blocking call before the turn starts.
+- User-facing text follows the writing style in `AGENTS.md`: short, plain sentences, no mid-sentence em-dash.
+- Check a page change locally with `streamlit run apps/chat.py`. Tests for the page do not exist yet. Say so in the summary when you change it.

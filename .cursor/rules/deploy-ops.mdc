@@ -1,0 +1,40 @@
+---
+description: Deploy to the GCP VM with Docker Compose and ngrok, env files, and which operational commands the agent may run versus hand to the user.
+globs: deploy/**, Dockerfile, docker-compose.yml, .dockerignore, .env.example
+alwaysApply: false
+---
+
+# Deploy and operations
+
+Read first: the Deploy section of `README.md` and `docs/system-architecture.md`.
+
+## How it runs
+
+- One VM, `census-chat-vm`, `e2-medium` in `europe-west3-a`. Names and defaults in `deploy/config.sh`. Project from `GCP_PROJECT_ID` or the active gcloud config.
+- Compose stack in `/opt/census-chat`: `chat` (Streamlit, bound to `127.0.0.1:8501`) and `ngrok` (public HTTPS, outbound only). Port 8501 is never opened on the VM.
+- `deploy/gcp_vm_deploy.sh` packs the app, copies the local `.env` to the VM (mode 600), writes `ngrok.yml`, and runs `docker compose up -d --build`. `.env` is never built into the image.
+- `NGROK_DOMAIN` keeps a fixed public URL. Without it the URL can change on redeploy, and `README.md` must be updated with the new one.
+
+## What you may run
+
+Read-only, any time:
+
+```bash
+gcloud config get-value project
+gcloud compute instances describe census-chat-vm --zone europe-west3-a --format='value(status)'
+gcloud compute ssh census-chat-vm --zone europe-west3-a --command 'cd /opt/census-chat && sudo docker compose ps'
+gcloud compute ssh census-chat-vm --zone europe-west3-a --command 'cd /opt/census-chat && sudo docker compose logs --tail 200 chat'
+gcloud compute ssh census-chat-vm --zone europe-west3-a --command 'curl -sf http://127.0.0.1:4040/api/tunnels'
+```
+
+Only when the user asks you to run that exact step in the current message: `bash deploy/gcp_vm_setup.sh`, `bash deploy/gcp_vm_deploy.sh`, VM start or stop. Otherwise hand over the command.
+
+Never run, always hand over: any `gcloud ... delete` (VM, disk, firewall rule, network), `docker compose down -v`, `docker system prune`, `rm` on the VM, any change to the ngrok account.
+
+## Rules for changes
+
+- A new env var: add it to `census/settings.py`, `.env.example`, the README table, and `require_env` in `gcp_vm_deploy.sh` when the app cannot start without it.
+- The image copies only `apps/` and `census/`. New runtime code must live there, or the `Dockerfile` must copy it.
+- Keep `.dockerignore` and the `tar --exclude` list in `gcp_vm_deploy.sh` in step. Never ship `.env`, `tests`, `evals`, `intern`, or `tmp` in the image.
+- Keep both ports bound to `127.0.0.1` in `docker-compose.yml`. Public access goes through ngrok only.
+- Shell scripts keep `set -euo pipefail` and read shared values from `deploy/config.sh`.

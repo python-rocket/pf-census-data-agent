@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "census": "./census/graphs/workflow.py:graph"
+  },
+  "env": ".env"
+}

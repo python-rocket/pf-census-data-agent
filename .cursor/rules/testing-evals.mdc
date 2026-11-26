@@ -1,0 +1,53 @@
+---
+description: How to test the app (offline unit and graph tests, live tests, manual checks) and how to run and record LangSmith evaluations. Read before adding tests or after changing agent behaviour.
+globs: tests/**, evals/**, pytest.ini, scripts/**
+alwaysApply: false
+---
+
+# Testing and evaluation
+
+## Test layers
+
+| Layer | Path | Network | When to run |
+| --- | --- | --- | --- |
+| Unit | `tests/unit/` | None | After every change. Pure logic: SQL guard, scope check, timer, metric math, caches, replies |
+| Graph | `tests/integration/` | None | After every change. Wiring with fake models: off-topic never reaches the agent, a blocked phrase stops early |
+| Live | `tests/live/` (marker `live`) | OpenAI and Snowflake | Ask first. Setup checks and real questions end to end |
+| Evals | `evals/` | OpenAI, Snowflake, LangSmith | Ask first. After a bigger change: model, prompt, tools, knowledge, dataset |
+
+`pytest` runs unit and graph tests only (`-m "not live"` in `pytest.ini`). `tests/conftest.py` sets a fake OpenAI key so the agent can be built offline. Offline tests must never reach the network.
+
+## Writing tests
+
+- New logic gets a unit test next to the existing ones, named `test_<module>.py`.
+- Replace Snowflake and models with `monkeypatch`. For the graph, patch `census.nodes.get_model` and `census.graphs.workflow.agent`, as in `tests/integration/test_fake_graph.py`.
+- Test names read as a sentence about behaviour: `test_off_topic_never_calls_the_agent`.
+- A real Snowflake or model call belongs in `tests/live/` with `pytestmark = pytest.mark.live`.
+- A change to a safety-critical file (see `AGENTS.md`) always comes with a test for the case it changes.
+
+## Checking a change
+
+```bash
+source .venv/bin/activate
+pytest                                                        # must pass before you report done
+python -m scripts.ask "What share of people in Florida are 65 or older?"   # one real turn
+pytest -m live tests/live/test_snowflake_connection.py        # after Snowflake access changes
+streamlit run apps/chat.py                                    # page check, the user logs in
+```
+
+## Evaluations (LangSmith)
+
+Dataset: `evals/datasets/census_cases.json`, 45 labelled questions. Code checks and an LLM judge (`gpt-6-sol`) in `evals/evaluators.py`.
+
+```bash
+python -m evals.sync_datasets census_cases                    # upload the dataset. Ask first
+langgraph dev --port 2026                                     # the experiment calls this server
+python -m evals.experiments.census_cases                      # full run. Ask first: costs money and minutes
+python -m evals.experiments.census_cases --no-judge           # code checks only
+python -m evals.export_experiment <experiment-name>           # writes evals/results/<date>_<name>.json
+```
+
+- After a full run, add one row to `evals/results/experiments.csv` with a short note on what changed since the previous row. Skip broken or partial runs.
+- Compare against the last row before you call a change an improvement. One run is noisy.
+- `--on-exists replace` on `sync_datasets`, `deploy_rules`, or `deploy_judges` deletes before it creates. Never run it. Give the user the command.
+- Online rules and judges in `evals/online/` are uploaded as whole files. They must not import project code.

@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Bash(cat .env)",
+      "Bash(cat ./.env)",
+      "Bash(gcloud * delete *)",
+      "Bash(gcloud * remove-*)",
+      "Bash(gcloud storage rm *)",
+      "Bash(gsutil rm *)",
+      "Bash(snowsql *)",
+      "Bash(snow sql *)",
+      "Bash(ngrok api *)",
+      "Bash(* --on-exists replace*)",
+      "Bash(* --on-exists=replace*)",
+      "Bash(docker compose down *)",
+      "Bash(docker system prune *)",
+      "Bash(git stash *)",
+      "Bash(git reset --hard *)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore .)",
+      "Bash(git clean *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force*)",
+      "Bash(git branch -D *)",
+      "Bash(git branch -d *)"
+    ],
+    "ask": [
+      "Bash(bash deploy/gcp_vm_setup.sh *)",
+      "Bash(bash deploy/gcp_vm_deploy.sh *)",
+      "Bash(gcloud compute instances start *)",
+      "Bash(gcloud compute instances stop *)",
+      "Bash(gcloud compute scp *)",
+      "Bash(python -m evals.sync_datasets *)",
+      "Bash(python -m evals.online.deploy_rules *)",
+      "Bash(python -m evals.online.deploy_judges *)",
+      "Bash(python -m evals.experiments.census_cases *)",
+      "Bash(pytest -m live *)",
+      "Bash(git commit *)",
+      "Bash(git push *)"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+---
+description: Snowflake connection, read-only access, semantic views, setup SQL, and the census data model. Read before writing any query or changing how the app reads data.
+globs: census/snowflake_db.py, census/sql_guard.py, census/tools/**, census/catalog_cache.py, census/state_cache.py, census/knowledge/**, setup/**, tests/live/**
+alwaysApply: false
+---
+
+# Snowflake and the census data
+
+Read first: `docs/safegraph_census_data_reference.md` for what the data means, `census/knowledge/data_structure.md` for table and column names, `setup/semantic_views.sql` for the prepared measures.
+
+## Connection
+
+- `census/snowflake_db.py` is the only place that connects. One connection per statement, closed right after. Statement timeout 15 s, row cap 200.
+- Settings from `.env` through `census.settings`: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` (`CENSUS_APP`), `SNOWFLAKE_PASSWORD`, `SNOWFLAKE_ROLE` (`CENSUS_READER`), `SNOWFLAKE_WAREHOUSE` (`COMPUTE_WH`), `SNOWFLAKE_DATABASE` (the Marketplace database, `US_OPEN_CENSUS_DATA_NEIGHBORHOOD_INSIGHTS_FREE_DATASET`), `SNOWFLAKE_SCHEMA` (`PUBLIC`).
+- The census tables sit in the Marketplace database. The semantic views sit in a second database, `CENSUS_APP.PUBLIC`. Use fully qualified names for those.
+- Check the setup: `pytest -m live tests/live/test_snowflake_connection.py`.
+
+## Exploring the data yourself
+
+Allowed: read-only queries as `CENSUS_APP` through the app's own code.
+
+```bash
+.venv/bin/python -c "from census.snowflake_db import run_query; print(run_query('SELECT * FROM \"2020_METADATA_CBG_FIPS_CODES\" LIMIT 5'))"
+```
+
+- `SELECT`, `WITH`, `SHOW`, `DESCRIBE` only. Always `LIMIT` exploratory queries. The tables are at block-group grain and wide.
+- Never connect with another user or role, never as `ACCOUNTADMIN`, and never put credentials on the command line.
+
+## Changing Snowflake objects
+
+`setup/snowflake_read_user.sql` and `setup/semantic_views.sql` run as `ACCOUNTADMIN`. You may edit these files. You never run them. Show the user the statements and say what they create, replace, or grant. A new view needs `GRANT SELECT ... TO ROLE CENSUS_READER`, or the app cannot read it.
+
+## Query rules
+
+- Values go into `%s` params, never into an f-string. Table names come from a fixed list or the catalog.
+- SQL written by the model passes `read_only_sql` before `run_query`. Do not loosen `census/sql_guard.py` without asking. Every change gets a case in `tests/unit/test_sql_guard.py`.
+- Table names start with a digit and variable columns are mixed case, so both need double quotes: `SUM("B01001e1") FROM "2020_CBG_B01"`.
+- Counts of one universe can be summed. A percentage is a ratio of sums. A median is never averaged or summed.
+
+## Data facts that cause wrong answers
+
+- ACS releases are five-year windows. "2020 ACS" is 2016 to 2020. The 2019 and 2020 windows overlap, so their difference is not a one-year change.
+- Loaded: ACS 2019, ACS 2020, 2020 decennial redistricting. ACS 2016 to 2018 are not loaded.
+- A row is a census block group, `CENSUS_BLOCK_GROUP`, 12 characters. State is the first 2, county the first 5. Cities and ZIP codes are not a prefix.
+- No state-level median exists in this data.
+- `e` in a variable id is the estimate, `m` the margin of error. Never sum margins.

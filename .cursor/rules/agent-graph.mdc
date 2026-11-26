@@ -1,0 +1,46 @@
+---
+description: LangGraph graph, scope check, agent, middleware, tools, prompts, knowledge, and model setup in census/. Read before changing how the agent decides, calls tools, or stays inside the turn clock.
+globs: census/**, scripts/**, langgraph.json
+alwaysApply: false
+---
+
+# Agent and graph
+
+Read first: `docs/agentic-system.md`. Before you write LangChain or LangGraph code, check the current API in the LangChain docs MCP (`docs-langchain`) or https://docs.langchain.com. Do not rely on pre-v1 patterns (`AgentExecutor`, `initialize_agent`, `create_react_agent` from prebuilt).
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `census/graphs/workflow.py` | Graph `census`: `validate`, then END or `agent`. Registered in `langgraph.json` |
+| `census/run.py` | Compiles the graph with `MemorySaver` for the page and `scripts.ask` |
+| `census/nodes.py`, `census/guard.py` | Scope check node. Phrase list and the obvious-in-scope shortcut |
+| `census/agents/census.py` | `create_agent`: model, tool list, middleware order |
+| `census/middleware.py` | `require_user`, `input_block`, turn clock, logging, prompt additions, model from context |
+| `census/tools/` | One file per tool family. `census/tool_errors.py` turns tool errors into text |
+| `census/prompts/*.md` | Agent and validator prompts, loaded with `load_prompt` |
+| `census/knowledge/` | Data knowledge appended to the system prompt, and playbooks for `search_playbooks` |
+| `census/context.py`, `census/state.py` | Per-turn context (`user_id`, optional model, start time) and graph state |
+| `census/replies.py` | Fixed sentences for timeout, too many steps, failure |
+| `census/lib/` | Shared helpers: models, messages, prompt loading |
+
+## Rules
+
+- One agent loop. Do not add a supervisor, router, second agent, or output validator without eval results that justify it. Each one adds latency against the 60 second limit.
+- The turn budget lives in `census/settings.py`: 50 s clock, tools removed in the last 8 s, 6 model calls, 4 `run_sql` calls. A change that adds a model call or a query to every turn needs a latency estimate in the summary.
+- The model writes the sentence. Snowflake does the math. Never let the model add, average, or divide numbers from rows when SQL can do it.
+- Keep `require_user` and `input_block` first in the middleware list. They stop a turn before it costs money.
+- Models only through `get_model(role)`. The role maps to `model_<role>` in settings. Keep reasoning off for `gpt-6-luna` tool calls (`census/lib/models.py`).
+- A failed or stopped turn shows a fixed sentence, never raw tool output or a stack trace.
+
+## Adding or changing a tool
+
+1. `@tool` from `langchain.tools`, in `census/tools/`. Data access through `census.snowflake_db` (see `snowflake-data.mdc`).
+2. The docstring is what the model reads. Say when to use the tool and when not to. Keep the output short and capped.
+3. Register it in `build_agent` in `census/agents/census.py`.
+4. Add a unit test in `tests/unit/` with Snowflake monkeypatched.
+5. Update the tool table in `docs/agentic-system.md` and the tool order in `census/prompts/agent.md`.
+
+## Prompts, knowledge, playbooks
+
+These change answers directly. Ask before you add a new playbook or knowledge entry. After an approved change, propose a full eval run and a row in `evals/results/experiments.csv` (see `testing-evals.mdc`).
