@@ -17,6 +17,19 @@ Read more:
 - [Agentic system](docs/agentic-system.md): scope check, tools, limits.
 - [Design notes](REFLECTION.md): the decisions, trade-offs, and what production would need.
 
+## Does it run on its own?
+
+Yes. It is fully standalone: it does not connect to any production system or private data. What you need depends on how far you go:
+
+| Level | What runs | What you need |
+| --- | --- | --- |
+| Tests | `pytest`: unit and integration tests with a fake model and no database | Python 3.11+. No keys, no network. |
+| Chat | The Streamlit page and the agent against real census data | An OpenAI API key, and a Snowflake account (the free trial works) with the free Marketplace listing **US Open Census Data & Neighborhood Insights**. The two SQL scripts in `setup/` create a read-only user and the views. |
+| Evals | The 45-case experiment with an LLM judge | The above, plus a LangSmith API key. |
+| Deploy | The same app on a GCP VM behind ngrok | A GCP project with `gcloud` set up, and an ngrok token. Optional. |
+
+Costs: Snowflake bills the warehouse while queries run (a few credits for the whole eval set on an X-Small warehouse). The model calls for one full eval run cost a few cents (see `evals/results/experiments.csv`).
+
 ## Results
 
 A 45-case eval set runs in LangSmith with Python checks and an LLM judge. Each experiment is one row in [`evals/results/experiments.csv`](evals/results/experiments.csv).
